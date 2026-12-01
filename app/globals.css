@@ -205,7 +205,7 @@ code, pre, kbd { font-family: var(--mono); }
 .button-primary { background: var(--fg); color: var(--bg); }
 .button-primary:hover:not(:disabled) { background: var(--accent); color: var(--on-accent); }
 
-.button-accent { background: var(--grad); color: #fff; }
+.button-accent { background: var(--grad); background-origin: border-box; border: 0; color: #fff; }
 .button-accent:hover:not(:disabled) { filter: brightness(1.12); }
 
 .button-secondary { border-color: var(--line-strong); color: var(--fg); background: transparent; }
@@ -436,6 +436,8 @@ html.dark .theme-toggle .icon { transform: rotate(180deg); }
 .home-section { padding-block: clamp(4.5rem, 11vw, 9rem); }
 .home-band { background: var(--bg-band); border-block: 1px solid var(--line); }
 .section-heading { display: grid; gap: .25rem; margin-bottom: clamp(2.5rem, 6vw, 4.5rem); }
+.section-heading-split { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 1.5rem 2rem; }
+@media (max-width: 700px) { .section-heading-split { grid-template-columns: 1fr; justify-items: start; } }
 .section-end { display: flex; justify-content: center; margin-top: clamp(2.5rem, 5vw, 3.5rem); }
 
 /* ─── Work cards ───────────────────────────────────────────────────────── */
@@ -479,7 +481,7 @@ html.dark .theme-toggle .icon { transform: rotate(180deg); }
   text-transform: uppercase;
   border: 1px solid rgba(236, 233, 226, .16);
 }
-.work-badge[data-kind='Live demo'] { background: var(--grad); color: #fff; color: var(--on-accent); border-color: transparent; }
+.work-badge[data-kind='Live demo'] { background: var(--grad); background-origin: border-box; color: #fff; border-color: transparent; }
 
 .work-card-body { display: flex; flex: 1; flex-direction: column; gap: .8rem; padding: clamp(1.25rem, 2.5vw, 1.75rem); }
 .work-meta { display: flex; align-items: center; gap: .75rem; color: var(--faint); font-family: var(--mono); font-size: .7rem; letter-spacing: .12em; text-transform: uppercase; }

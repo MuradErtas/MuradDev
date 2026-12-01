@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
 import ContactForm from './components/ContactForm'
-import { ArrowRight, ArrowUpRight, GitHubIcon } from './components/Icons'
+import { ArrowRight, ArrowUpRight, GitHubIcon, LinkedInIcon } from './components/Icons'
 import ProjectCard, { StackTags } from './components/ProjectCard'
 import SiteChrome from './components/SiteChrome'
 import WaveGrid from './components/heroes/WaveGrid'
@@ -64,6 +64,7 @@ export default function Home() {
               <a href="#work" className="button button-accent">See the work<ArrowRight /></a>
               <a href={links.resume} className="button button-ghost" target="_blank" rel="noopener noreferrer">Résumé</a>
               <a href={links.github} className="button button-ghost button-icon" target="_blank" rel="noopener noreferrer" aria-label="GitHub profile"><GitHubIcon /></a>
+              <a href={links.linkedin} className="button button-ghost button-icon" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn profile"><LinkedInIcon /></a>
             </div>
           </div>
         </div>
@@ -81,9 +82,12 @@ export default function Home() {
       </div>
 
       <section id="work" className="site-container home-section" aria-labelledby="work-title">
-        <div className="section-heading">
-          <p className="eyebrow">Selected work <span className="count">({String(projects.length).padStart(2, '0')})</span></p>
-          <h2 id="work-title" className="section-title">Things I&apos;ve built, <em>trained and shipped.</em></h2>
+        <div className="section-heading section-heading-split">
+          <div>
+            <p className="eyebrow">Selected work <span className="count">({String(projects.length).padStart(2, '0')})</span></p>
+            <h2 id="work-title" className="section-title">Things I&apos;ve built, <em>trained and shipped.</em></h2>
+          </div>
+          <Link href="/projects" className="button button-secondary">View all projects<ArrowRight /></Link>
         </div>
 
         <div className="work-grid work-grid-featured">

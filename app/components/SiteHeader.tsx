@@ -7,9 +7,10 @@ import ThemeToggle from './ThemeToggle'
 import { links, projects } from '../constants/projects'
 
 const NAV = [
-  { href: '/projects', label: 'Work' },
-  { href: '/#about', label: 'About' },
+  // Same order as the sections on the homepage.
+  { href: '/#work', label: 'Work' },
   { href: '/#skills', label: 'Skills' },
+  { href: '/#about', label: 'About' },
   { href: '/#contact', label: 'Contact' },
 ]
 
@@ -60,7 +61,7 @@ export default function SiteHeader() {
             <Link
               key={item.href}
               href={item.href}
-              aria-current={item.href === '/projects' && inProjects ? 'page' : undefined}
+              aria-current={item.href === '/#work' && inProjects ? 'page' : undefined}
             >
               {item.label}
             </Link>
