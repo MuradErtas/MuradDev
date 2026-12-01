@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import ProjectArchive from '../components/ProjectArchive'
 import SiteChrome from '../components/SiteChrome'
+import { projects } from '../constants/projects'
 
 export const metadata: Metadata = {
   title: 'Projects',
@@ -10,10 +11,11 @@ export const metadata: Metadata = {
 
 export default function ProjectsPage() {
   return (
-    <SiteChrome activePage="projects">
+    <SiteChrome>
       <section className="site-container archive-page" aria-labelledby="archive-title">
-        <h1 id="archive-title" className="display-title">Projects<span>.</span></h1>
-        <p className="archive-intro">Explore my work in software engineering, machine learning and data, with demos and source code where available.</p>
+        <p className="eyebrow">Index <span className="count">({String(projects.length).padStart(2, '0')})</span></p>
+        <h1 id="archive-title" className="display-title">All projects, <em>live where possible.</em></h1>
+        <p className="archive-intro">Machine learning demos you can run in the browser, systems work in C++ and Python, and data tools. Source code for everything is on GitHub.</p>
         <ProjectArchive />
       </section>
     </SiteChrome>

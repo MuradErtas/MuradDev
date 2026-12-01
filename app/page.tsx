@@ -2,32 +2,42 @@ import type { Metadata } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
 import ContactForm from './components/ContactForm'
+import { ArrowRight, ArrowUpRight, GitHubIcon } from './components/Icons'
 import ProjectCard, { StackTags } from './components/ProjectCard'
 import SiteChrome from './components/SiteChrome'
 import WaveGrid from './components/heroes/WaveGrid'
-import { links, projectCatalog } from './constants/projects'
+import { links, projectCatalog, projectIndex, projects } from './constants/projects'
 
 export const metadata: Metadata = { alternates: { canonical: '/' } }
 
-const featuredProjects = [projectCatalog.marketMaker, projectCatalog.modelComparison]
-const additionalProjects = [projectCatalog.keyValueStore, projectCatalog.snake, projectCatalog.quantium, projectCatalog.automation]
+const featured = [projectCatalog.marketMaker, projectCatalog.modelComparison]
+const highlights = [projectCatalog.snake, projectCatalog.keyValueStore, projectCatalog.quantium]
+const more = [projectCatalog.automation, projectCatalog.scraper, projectCatalog.streamlit, projectCatalog.portfolio]
 
-const skillAreas = [
+const ticker = ['Python', 'PyTorch', 'C++20', 'TypeScript', 'React', 'Next.js', 'FastAPI', 'Docker', 'SQL', 'Pandas', 'Selenium', 'WebSockets', 'Reinforcement learning', 'NLP']
+
+const capabilities = [
   {
     title: 'Machine learning',
-    description: 'I build training loops, compare model architectures and turn experiments into demos people can try.',
+    description: 'Training loops, architecture comparisons and inference APIs, turned into demos people can actually try.',
     stack: ['Python', 'PyTorch', 'NLP', 'Reinforcement learning'],
   },
   {
     title: 'Systems & web',
-    description: 'I build everything from low-level network services to responsive interfaces and real-time dashboards.',
+    description: 'From multithreaded C++ network services to real-time dashboards and responsive front ends.',
     stack: ['C++', 'Java', 'TypeScript', 'React', 'FastAPI', 'Docker'],
   },
   {
     title: 'Data & automation',
-    description: 'I use browser automation and analytical tools to collect, process and present data.',
+    description: 'Browser automation and analytical tooling that collects, cleans and presents data.',
     stack: ['SQL', 'Pandas', 'Selenium', 'Dash', 'Streamlit'],
   },
+]
+
+const timeline = [
+  { title: 'Adelaide University', detail: 'Bachelor of Computer Science, majoring in AI & Machine Learning' },
+  { title: 'Freelance software development', detail: 'Custom machine learning, full-stack web apps and automation for clients' },
+  { title: 'Forage virtual experience', detail: 'Software engineering with Commonwealth Bank; retail analytics with Quantium' },
 ]
 
 export default function Home() {
@@ -35,91 +45,129 @@ export default function Home() {
     <SiteChrome>
       <section id="home" className="home-hero" aria-labelledby="home-title">
         <WaveGrid />
-        <div className="hero-light" aria-hidden="true" />
+        <div className="hero-vignette" aria-hidden="true" />
         <div className="site-container hero-content">
-          <div className="hero-portrait" aria-hidden="true">
-            <Image src="/avatar.jpg" alt="" width={120} height={120} priority />
-          </div>
-          <div className="hero-glass">
-            <p className="eyebrow hero-eyebrow"><span />Software developer · Adelaide, Australia</p>
-            <h1 id="home-title" className="display-title home-title">Murad Ertaskin<span>.</span></h1>
-            <p className="home-hero-intro">I train machine learning models, build the systems that run them, and turn them into demos you can try.</p>
-            <div className="button-row hero-buttons">
-              <a href="#projects" className="button button-primary">Explore my work</a>
-              <a href={links.resume} className="button button-secondary">View résumé</a>
-            </div>
-            <div className="hero-profiles">
-              <a href={links.github}>GitHub</a>
-              <a href={links.linkedin}>LinkedIn</a>
+          <p className="hero-kicker">
+            <span className="pulse-dot" aria-hidden="true" />
+            Software developer · AI &amp; ML · Adelaide, Australia
+          </p>
+          <h1 id="home-title" className="hero-title">
+            <span className="hero-title-name">Murad Ertaskin</span>
+            <span className="hero-title-line">I train models <em>and ship them.</em></span>
+          </h1>
+          <div className="hero-footer">
+            <p className="hero-intro">
+              I build machine learning models, the systems that serve them, and the interfaces that let
+              people play with them. Have a look around, most of it runs live.
+            </p>
+            <div className="button-row">
+              <a href="#work" className="button button-accent">See the work<ArrowRight /></a>
+              <a href={links.resume} className="button button-ghost" target="_blank" rel="noopener noreferrer">Résumé</a>
+              <a href={links.github} className="button button-ghost button-icon" target="_blank" rel="noopener noreferrer" aria-label="GitHub profile"><GitHubIcon /></a>
             </div>
           </div>
         </div>
+        <dl className="site-container hero-stats">
+          <div><dt>Projects</dt><dd>{String(projects.length).padStart(2, '0')}</dd></div>
+          <div><dt>Live model demos</dt><dd>02</dd></div>
+          <div><dt>Stack</dt><dd className="hero-stats-text">C++ → PyTorch → React</dd></div>
+        </dl>
       </section>
 
-      <section id="projects" className="site-container home-work" aria-labelledby="work-title">
+      <div className="ticker" aria-hidden="true">
+        <div className="ticker-track">
+          {[...ticker, ...ticker].map((item, i) => <span key={i}>{item}</span>)}
+        </div>
+      </div>
+
+      <section id="work" className="site-container home-section" aria-labelledby="work-title">
         <div className="section-heading">
-          <h2 id="work-title">Selected work</h2>
-          <Link href="/projects" className="text-link">All projects</Link>
+          <p className="eyebrow">Selected work <span className="count">({String(projects.length).padStart(2, '0')})</span></p>
+          <h2 id="work-title" className="section-title">Things I&apos;ve built, <em>trained and shipped.</em></h2>
         </div>
-        <div className="project-grid">
-          {featuredProjects.map(project => <ProjectCard key={project.href} project={project} />)}
+
+        <div className="work-grid work-grid-featured">
+          {featured.map((project, i) => <ProjectCard key={project.href} project={project} size="large" priority={i === 0} />)}
         </div>
-        <div className="project-list">
-          {additionalProjects.map(project => (
-            <article key={project.href} className="project-list-row">
-              <p className="eyebrow">{project.category}</p>
-              <h3><Link href={project.href}>{project.title}</Link></h3>
-              <p>{project.description}</p>
-              <span aria-hidden="true">{project.action}</span>
-            </article>
+        <div className="work-grid">
+          {highlights.map(project => <ProjectCard key={project.href} project={project} />)}
+        </div>
+
+        <ul className="work-list" aria-label="More projects">
+          {more.map(project => (
+            <li key={project.href}>
+              <Link href={project.href} className="work-list-row">
+                <span className="work-list-thumb">
+                  <Image src={project.cover} alt="" width={320} height={200} unoptimized />
+                </span>
+                <span className="work-index">{projectIndex(project)}</span>
+                <span className="work-list-title">{project.title}</span>
+                <span className="work-list-category">{project.category}</span>
+                <ArrowUpRight className="icon work-list-arrow" />
+              </Link>
+            </li>
           ))}
+        </ul>
+
+        <div className="section-end">
+          <Link href="/projects" className="button button-secondary">Browse all projects<ArrowRight /></Link>
         </div>
       </section>
 
-      <section id="skills" className="home-skills" aria-labelledby="skills-title">
-        <div className="site-container">
-          <div className="section-heading"><h2 id="skills-title">What I work with</h2></div>
-          <div className="skills-grid">
-            {skillAreas.map(area => (
-              <article key={area.title}>
+      <section id="skills" className="home-band" aria-labelledby="skills-title">
+        <div className="site-container home-section">
+          <div className="section-heading">
+            <p className="eyebrow">Capabilities</p>
+            <h2 id="skills-title" className="section-title">What I <em>work with.</em></h2>
+          </div>
+          <ol className="capabilities">
+            {capabilities.map((area, i) => (
+              <li key={area.title}>
+                <span className="capability-index">0{i + 1}</span>
                 <h3>{area.title}</h3>
                 <p>{area.description}</p>
                 <StackTags stack={area.stack} />
-              </article>
+              </li>
             ))}
-          </div>
+          </ol>
         </div>
       </section>
 
-      <section id="about" className="site-container home-about" aria-labelledby="about-title">
-        <div>
-          <Image src="/avatar.jpg" alt="Murad Ertaskin" width={76} height={76} className="about-photo" />
-          <h2 id="about-title">About me</h2>
-          <p>I’m a Computer Science student in Adelaide, majoring in AI and Machine Learning. My projects span model training, backend systems and building interfaces for complex data.</p>
-          <a id="cv" href={links.resume} className="text-link">Download résumé (PDF)</a>
+      <section id="about" className="site-container home-section home-about" aria-labelledby="about-title">
+        <div className="about-intro">
+          <p className="eyebrow">About</p>
+          <h2 id="about-title" className="section-title">Curious about how things learn, <em>and how they break.</em></h2>
+          <div className="about-person">
+            <Image src="/avatar.jpg" alt="Murad Ertaskin" width={88} height={88} className="about-photo" />
+            <p>
+              I&apos;m a Computer Science student in Adelaide majoring in AI and Machine Learning. My projects
+              span model training, backend systems and interfaces for complex data. I like work where the
+              maths, the engineering and the user experience all have to be right at once.
+            </p>
+          </div>
+          <a id="cv" href={links.resume} className="text-link" target="_blank" rel="noopener noreferrer">Download résumé (PDF)<ArrowUpRight /></a>
         </div>
-        <dl id="timeline" className="about-history">
-          <div>
-            <dt>Adelaide University</dt>
-            <dd>Bachelor of Computer Science · AI & Machine Learning</dd>
-          </div>
-          <div>
-            <dt>Freelance software development</dt>
-            <dd>Custom machine learning, full-stack web apps and automation.</dd>
-          </div>
-          <div>
-            <dt>Forage virtual projects</dt>
-            <dd>Software engineering with Commonwealth Bank and retail analytics with Quantium.</dd>
-          </div>
-        </dl>
+        <ol id="timeline" className="timeline">
+          {timeline.map(item => (
+            <li key={item.title}>
+              <h3>{item.title}</h3>
+              <p>{item.detail}</p>
+            </li>
+          ))}
+        </ol>
       </section>
 
       <section id="contact" className="home-contact" aria-labelledby="contact-title">
         <div className="site-container contact-layout">
           <div>
-            <h2 id="contact-title">Get in touch</h2>
-            <p>Have a project or opportunity in mind? I’d like to hear about it.</p>
-            <a className="text-link" href={`mailto:${links.email}`}>{links.email}</a>
+            <p className="eyebrow">Contact</p>
+            <h2 id="contact-title" className="section-title contact-title">Have something <em>in mind?</em></h2>
+            <p className="contact-copy">A role, a project or a question about one of the demos. I&apos;d like to hear about it.</p>
+            <ul className="contact-links">
+              <li><a href={`mailto:${links.email}`}>{links.email}</a></li>
+              <li><a href={links.linkedin} target="_blank" rel="noopener noreferrer">LinkedIn<ArrowUpRight /></a></li>
+              <li><a href={links.github} target="_blank" rel="noopener noreferrer">GitHub<ArrowUpRight /></a></li>
+            </ul>
           </div>
           <ContactForm />
         </div>

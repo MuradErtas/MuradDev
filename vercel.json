@@ -1,12 +1,3 @@
 {
-  "buildCommand": "npm run build",
-  "devCommand": "npm run dev",
-  "installCommand": "npm install",
-  "framework": "nextjs",
-  "functions": {
-    "app/api/slm/generate/route.ts": {
-      "maxDuration": 60
-    }
-  }
+  "framework": "nextjs"
 }
-

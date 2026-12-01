@@ -1,49 +1,40 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
-import ThemeToggle from './ThemeToggle'
+import SiteHeader from './SiteHeader'
+import { ArrowUpRight } from './Icons'
 import { links } from '../constants/projects'
 
 type SiteChromeProps = {
   children: ReactNode
-  activePage?: 'projects'
   footerExtra?: ReactNode
 }
 
-export default function SiteChrome({ children, activePage, footerExtra }: SiteChromeProps) {
+export default function SiteChrome({ children, footerExtra }: SiteChromeProps) {
   return (
     <div className="site-shell">
       <a className="skip-link" href="#main-content">Skip to content</a>
-      <header className="site-header">
-        <div className="site-container site-header-inner">
-          <Link href="/" className="site-brand" aria-label="Murad Ertaskin, homepage">
-            <span className="site-mark" aria-hidden="true">M<span>.</span></span>
-            <span className="site-brand-name">MuradDev</span>
-          </Link>
-          <div className="site-header-actions">
-            <nav className="site-nav" aria-label="Main navigation">
-              <Link href="/projects" aria-current={activePage === 'projects' ? 'page' : undefined}>Projects</Link>
-              <Link href="/#about">About</Link>
-              <Link href="/#skills" className="site-nav-wide">Skills</Link>
-              <Link href="/#contact">Contact</Link>
-            </nav>
-            <ThemeToggle />
-            <a className="site-header-resume" href={links.resume}>Résumé</a>
-          </div>
-        </div>
-      </header>
-
+      <SiteHeader />
       <main id="main-content" tabIndex={-1}>{children}</main>
-
       <footer className="site-footer">
-        <div className="site-container site-footer-inner">
-          <p>© {new Date().getFullYear()} Murad Ertaskin</p>
-          <nav aria-label="External profiles">
-            <a href={links.github}>GitHub</a>
-            <a href={links.linkedin}>LinkedIn</a>
-            <a href={links.resume}>Résumé</a>
-          </nav>
+        <div className="site-container">
+          <div className="footer-cta">
+            <p className="eyebrow">Say hello</p>
+            <a href={`mailto:${links.email}`} className="footer-mail">
+              <span>{links.email}</span>
+              <ArrowUpRight className="icon footer-mail-icon" />
+            </a>
+          </div>
+          <div className="site-footer-inner">
+            <p>© {new Date().getFullYear()} Murad Ertaskin · Adelaide, Australia</p>
+            <nav aria-label="Footer">
+              <Link href="/projects">Projects</Link>
+              <a href={links.github} target="_blank" rel="noopener noreferrer">GitHub</a>
+              <a href={links.linkedin} target="_blank" rel="noopener noreferrer">LinkedIn</a>
+              <a href={links.resume} target="_blank" rel="noopener noreferrer">Résumé</a>
+            </nav>
+          </div>
+          {footerExtra && <div className="site-footer-extra">{footerExtra}</div>}
         </div>
-        {footerExtra && <div className="site-container site-footer-extra">{footerExtra}</div>}
       </footer>
     </div>
   )
