@@ -74,14 +74,14 @@ function drawBoard(canvas: HTMLCanvasElement, game: GameState) {
   }
 
   if (game.food) {
-    ctx.fillStyle = '#ff6a45'
+    ctx.fillStyle = '#ec4899'
     rounded(game.food[0] * cell + cell * 0.18, game.food[1] * cell + cell * 0.18, cell * 0.64, cell * 0.32)
   }
 
   const n = game.snake.length
   game.snake.forEach(([x, y], i) => {
     const t = n > 1 ? i / (n - 1) : 0
-    ctx.fillStyle = i === 0 ? '#d4ff3a' : `rgba(212, 255, 58, ${0.85 - t * 0.55})`
+    ctx.fillStyle = i === 0 ? '#a78bfa' : `rgba(139, 92, 246, ${0.85 - t * 0.55})`
     const pad = i === 0 ? cell * 0.06 : cell * 0.12
     rounded(x * cell + pad, y * cell + pad, cell - pad * 2, i === 0 ? cell * 0.3 : cell * 0.2)
   })

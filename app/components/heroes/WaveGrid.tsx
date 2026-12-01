@@ -28,13 +28,13 @@ interface GridState {
   screenY: Float32Array
 }
 
-/* ── colour ramp: graphite → olive → lime → pale lime ────────── */
+/* ── colour ramp: dark-blue → blue-purple → hot-pink ─────────── */
 const RAMP = [
-  { t: 0.00, r:  58, g:  62, b:  52 },
-  { t: 0.30, r:  96, g: 122, b:  30 },
-  { t: 0.55, r: 160, g: 205, b:  30 },
-  { t: 0.78, r: 212, g: 255, b:  58 },
-  { t: 1.00, r: 240, g: 255, b: 190 },
+  { t: 0.00, r:   0, g: 140, b: 220 },
+  { t: 0.30, r:  40, g:  60, b: 255 },
+  { t: 0.55, r: 140, g:  30, b: 255 },
+  { t: 0.78, r: 220, g:  20, b: 240 },
+  { t: 1.00, r: 255, g:  20, b: 160 },
 ]
 
 function rampColor(hn: number): [number, number, number] {

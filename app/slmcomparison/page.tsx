@@ -121,8 +121,8 @@ export default function SLMComparisonPage() {
           </div>
 
           <div className="chat-columns">
-            <ChatColumn label="Transformer" kind="transformer" swatch="#d4ff3a" turns={turns} pending={loading} />
-            <ChatColumn label="LSTM" kind="rnn" swatch="#ff6a45" turns={turns} pending={loading} />
+            <ChatColumn label="Transformer" kind="transformer" swatch="#8b5cf6" turns={turns} pending={loading} />
+            <ChatColumn label="LSTM" kind="rnn" swatch="#3b82f6" turns={turns} pending={loading} />
           </div>
 
           <form className="chat-composer" onSubmit={e => { e.preventDefault(); void send() }}>
@@ -242,7 +242,7 @@ export default function SLMComparisonPage() {
               <div>
                 <h3 className="text-xl font-semibold mb-3 text-slate-800 dark:text-slate-200">Key Features</h3>
                 <ul className="list-disc list-inside space-y-2 leading-relaxed">
-                  <li>Side-by-side panels (lime for Transformer, coral for LSTM); every prompt gets both responses at once</li>
+                  <li>Side-by-side panels (violet for Transformer, blue for LSTM); every prompt gets both responses at once</li>
                   <li>Both models trained on identical data with identical hyperparameters for a genuinely controlled comparison</li>
                   <li>Custom tokeniser built from the corpus, with no pre-trained vocabulary</li>
                   <li>Automatic wake-up with live progress while the Railway host cold-starts</li>

@@ -18,9 +18,9 @@ const C = {
   dim: '#55555e',
   muted: '#8d8b85',
   text: '#ece9e2',
-  lime: '#d4ff3a',
-  limeDim: '#7c9a1c',
-  coral: '#ff6a45',
+  lime: '#a78bfa',
+  limeDim: '#6366f1',
+  coral: '#ec4899',
 }
 const MONO = `ui-monospace, 'JetBrains Mono', Menlo, Consolas, monospace`
 const SANS = `'Inter Tight', Inter, 'Helvetica Neue', Arial, sans-serif`

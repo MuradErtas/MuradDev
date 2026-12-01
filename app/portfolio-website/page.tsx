@@ -31,7 +31,7 @@ export default function PortfolioWebsitePage() {
           <section className="case-panel">
             <h2>Design system</h2>
             <ul className="case-list">
-              <li>Graphite and paper neutrals with a single lime signal colour, in dark and light themes</li>
+              <li>Graphite and paper neutrals with a blue-to-violet-to-pink accent, in dark and light themes</li>
               <li>Inter Tight for UI, Instrument Serif for emphasis, JetBrains Mono for metadata</li>
               <li>Project covers generated as SVG by a script in the repository, so they stay sharp at any size</li>
             </ul>
