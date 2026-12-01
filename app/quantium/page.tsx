@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import SiteChrome from '../components/SiteChrome'
 import { BTN_GITHUB, BTN_OPEN_EXTERNAL } from '../constants/projectButtons'
 
@@ -7,7 +8,8 @@ import { BTN_GITHUB, BTN_OPEN_EXTERNAL } from '../constants/projectButtons'
 const QUANTIUM_DASH_DEFAULT = 'https://quantium-data-analysis.up.railway.app/'
 
 export default function QuantiumPage() {
-  const githubUrl = 'https://github.com/MuradErtas'
+  const githubUrl = 'https://github.com/MuradErtas/quantium-starter-repo'
+  const [showDashboard, setShowDashboard] = useState(false)
   const dashUrl =
     process.env.NEXT_PUBLIC_QUANTIUM_DASH_URL?.trim() || QUANTIUM_DASH_DEFAULT
 
@@ -67,15 +69,18 @@ export default function QuantiumPage() {
         <div className="mb-8">
           <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-lg border border-slate-200 dark:border-slate-700 content-card">
             <h2 className="text-2xl font-semibold text-slate-700 dark:text-slate-300 mb-4">Interactive Dashboard</h2>
-            <div className="relative w-full" style={{ minHeight: '600px' }}>
+            {showDashboard ? (
               <iframe
                 src={dashUrl}
-                className="w-full h-full border-0 rounded-lg"
-                style={{ minHeight: '600px', height: '100vh', maxHeight: '800px' }}
+                className="w-full h-[75vh] min-h-[26rem] max-h-[50rem] border-0 rounded-lg"
                 title="Quantium Sales Dashboard"
                 allow="fullscreen"
               />
-            </div>
+            ) : (
+              <button type="button" className="button button-secondary" onClick={() => setShowDashboard(true)}>
+                Load dashboard
+              </button>
+            )}
           </div>
         </div>
 

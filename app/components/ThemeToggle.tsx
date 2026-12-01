@@ -18,13 +18,14 @@ export default function ThemeToggle() {
   }
 
   // Render empty placeholder until mounted to avoid hydration mismatch
-  if (!mounted) return <div className="w-9 h-9" />
+  if (!mounted) return <span className="theme-toggle" aria-hidden="true" />
 
   return (
     <button
+      type="button"
       onClick={toggle}
       aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
-      className="w-9 h-9 rounded-lg flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200 transition-all"
+      className="theme-toggle"
     >
       {dark ? (
         /* Sun */
