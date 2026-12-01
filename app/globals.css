@@ -143,7 +143,7 @@ body {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.09fr);
   align-items: center;
   gap: clamp(2rem, 5vw, 5rem);
-  padding-block: clamp(2.75rem, 5.2vw, 5.25rem) clamp(3.5rem, 6vw, 5.5rem);
+  padding-block: clamp(2.75rem, 4.1vw, 4.25rem) clamp(2.85rem, 4.6vw, 4.4rem);
 }
 
 .eyebrow {
@@ -169,7 +169,8 @@ body {
 .display-title > span { color: var(--accent); }
 
 .home-title {
-  font-size: clamp(4.6rem, 9.25vw, 8.15rem);
+  font-size: clamp(4.6rem, 8.8vw, 7.7rem);
+  letter-spacing: -.075em;
   margin-top: .9rem;
 }
 
@@ -208,7 +209,7 @@ body {
   overflow: hidden;
   border-radius: .85rem;
   background: #18211c;
-  aspect-ratio: 1120 / 860;
+  aspect-ratio: 1.45;
   border: 1px solid #394238;
   box-shadow: 0 13px 25px -21px #1a231c;
 }

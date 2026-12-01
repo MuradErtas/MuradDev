@@ -403,12 +403,12 @@ export default function RLSnakePage() {
 
         {/* Game Area */}
         <div className="flex flex-col items-center gap-4">
-          <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-lg border border-slate-200 dark:border-slate-700">
+          <div className="max-w-full bg-white dark:bg-slate-800 rounded-xl p-3 sm:p-6 shadow-lg border border-slate-200 dark:border-slate-700">
             <canvas
               ref={canvasRef}
               width={GRID_SIZE * CELL_SIZE}
               height={GRID_SIZE * CELL_SIZE}
-              className="border border-slate-300 dark:border-slate-600 rounded-lg"
+              className="block max-w-full h-auto border border-slate-300 dark:border-slate-600 rounded-lg"
             />
           </div>
 
