@@ -56,6 +56,7 @@ export default function MarketMakerSimPage() {
             <div className="relative w-full" style={{ minHeight: '600px' }}>
               <iframe
                 src={liveUrl}
+                loading="lazy"
                 className="w-full h-full border-0 rounded-lg"
                 style={{ minHeight: '600px', height: '100vh', maxHeight: '800px' }}
                 title="Market Maker Simulator"

@@ -70,6 +70,7 @@ export default function StreamlitDemoPage() {
             </h2>
             <div className="relative w-full" style={{ minHeight: '600px' }}>
               <iframe
+                loading="lazy"
                 src={streamlitIframeSrc}
                 className="w-full h-full border-0 rounded-lg"
                 style={{ minHeight: '600px', height: '100vh', maxHeight: '800px' }}
