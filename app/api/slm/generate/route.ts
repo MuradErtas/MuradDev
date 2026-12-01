@@ -1,76 +1,17 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
+import { proxyJson, readJson } from '../../../lib/backend'
 
-// SLM Comparison API URL - set via environment variable
-// For local dev, defaults to localhost:8000
-// For production, set SLM_COMP_API in Vercel
-const SLM_COMP_API_URL = process.env.SLM_COMP_API || 'http://localhost:8000'
+export const maxDuration = 60
 
-export async function POST(request: NextRequest) {
-  try {
-    const { prompt } = await request.json()
+const MAX_PROMPT_CHARS = 500
 
-    if (!prompt || typeof prompt !== 'string') {
-      return NextResponse.json(
-        { error: 'Prompt is required' },
-        { status: 400 }
-      )
-    }
-    
-    // Call external Python API service with timeout
-    const controller = new AbortController()
-    const timeoutId = setTimeout(() => {
-      console.error('Request to Python API timed out after 55s')
-      controller.abort()
-    }, 55000) // 55s timeout (5s buffer before Vercel's 60s limit)
-    
-    try {
-      const response = await fetch(`${SLM_COMP_API_URL}/generate`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ prompt, max_tokens: 50 }),
-        signal: controller.signal,
-      })
-      
-      clearTimeout(timeoutId)
-
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => ({ detail: 'Unknown error' }))
-      console.error('Python API error:', errorData)
-      return NextResponse.json(
-        { 
-          error: 'Failed to generate response',
-          details: errorData.detail || errorData.error || 'Unknown error'
-        },
-        { status: response.status }
-      )
-    }
-
-      const data = await response.json()
-      return NextResponse.json(data)
-    } catch (fetchError: any) {
-      clearTimeout(timeoutId)
-      
-      if (fetchError.name === 'AbortError') {
-        return NextResponse.json(
-          { 
-            error: 'Request timeout',
-            details: 'The model inference is taking too long. Please try again or use a shorter prompt.'
-          },
-          { status: 504 }
-        )
-      }
-      throw fetchError
-    }
-  } catch (error) {
-    console.error('API error:', error)
-    return NextResponse.json(
-      { 
-        error: 'Internal server error',
-        details: error instanceof Error ? error.message : 'Unknown error'
-      },
-      { status: 500 }
-    )
+export async function POST(request: Request) {
+  const body = await readJson(request)
+  const prompt = typeof body?.prompt === 'string' ? body.prompt.trim() : ''
+  if (!prompt) return NextResponse.json({ error: 'Prompt is required' }, { status: 400 })
+  if (prompt.length > MAX_PROMPT_CHARS) {
+    return NextResponse.json({ error: `Prompt must be ${MAX_PROMPT_CHARS} characters or fewer` }, { status: 400 })
   }
+  // 55s leaves headroom under the 60s function limit.
+  return proxyJson('slm', '/generate', { prompt, max_tokens: 50 }, 55_000)
 }

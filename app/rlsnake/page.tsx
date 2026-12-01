@@ -1,476 +1,283 @@
 'use client'
 
-import { useState, useRef, useEffect } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import DemoStatus from '../components/DemoStatus'
+import ProjectHero, { ProjectPager } from '../components/ProjectHero'
 import SiteChrome from '../components/SiteChrome'
-import { isProxyHealthOk, usePythonProxyHealth } from '../hooks/usePythonProxyHealth'
-import { BTN_GITHUB, BTN_CONTROL_BLUE, BTN_CONTROL_RED, BTN_CONTROL_PURPLE, BTN_OPEN_EXTERNAL } from '../constants/projectButtons'
+import { projectCatalog } from '../constants/projects'
+import { useDemoBackend } from '../hooks/useDemoBackend'
+
+const project = projectCatalog.snake
+
+type ModelLevel = 'untrained' | 'beginner' | 'intermediate' | 'advanced'
 
 interface GameState {
   score: number
   gameOver: boolean
   moves: number
   snake: [number, number][]
-  food: [number, number]
-  sessionId: string | null
+  food: [number, number] | null
 }
 
-type ModelLevel = 'untrained' | 'beginner' | 'intermediate' | 'advanced'
+const EMPTY_GAME: GameState = { score: 0, gameOver: false, moves: 0, snake: [], food: null }
+
+const MODELS: { id: ModelLevel; name: string; description: string; episodes: number }[] = [
+  { id: 'untrained', name: 'Untrained', description: 'Random actions, no training', episodes: 0 },
+  { id: 'beginner', name: 'Beginner', description: 'Learns to avoid walls', episodes: 50 },
+  { id: 'intermediate', name: 'Intermediate', description: 'Heads for food, dodges its tail', episodes: 250 },
+  { id: 'advanced', name: 'Advanced', description: 'Efficient, deliberate play', episodes: 1000 },
+]
+
+const GRID_SIZE = 20
+const SPEEDS = { '1×': 150, '2×': 75 } as const
+type Speed = keyof typeof SPEEDS
+
+const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+
+function toGame(data: Record<string, unknown>): GameState {
+  return {
+    score: Number(data.score) || 0,
+    gameOver: Boolean(data.game_over),
+    moves: Number(data.moves) || 0,
+    snake: Array.isArray(data.snake) ? (data.snake as [number, number][]) : [],
+    food: Array.isArray(data.food) && data.food.length === 2 ? (data.food as [number, number]) : null,
+  }
+}
+
+function drawBoard(canvas: HTMLCanvasElement, game: GameState) {
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  const dpr = window.devicePixelRatio || 1
+  const size = canvas.clientWidth
+  if (canvas.width !== Math.round(size * dpr)) {
+    canvas.width = Math.round(size * dpr)
+    canvas.height = Math.round(size * dpr)
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  const cell = size / GRID_SIZE
+
+  ctx.fillStyle = '#0c0c0e'
+  ctx.fillRect(0, 0, size, size)
+  ctx.fillStyle = '#1d1d21'
+  for (let x = 0; x < GRID_SIZE; x++) {
+    for (let y = 0; y < GRID_SIZE; y++) {
+      ctx.beginPath()
+      ctx.arc(x * cell + cell / 2, y * cell + cell / 2, Math.max(1, cell * 0.06), 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+
+  const rounded = (x: number, y: number, w: number, r: number) => {
+    ctx.beginPath()
+    ctx.roundRect(x, y, w, w, r)
+    ctx.fill()
+  }
+
+  if (game.food) {
+    ctx.fillStyle = '#ec4899'
+    rounded(game.food[0] * cell + cell * 0.18, game.food[1] * cell + cell * 0.18, cell * 0.64, cell * 0.32)
+  }
+
+  const n = game.snake.length
+  game.snake.forEach(([x, y], i) => {
+    const t = n > 1 ? i / (n - 1) : 0
+    ctx.fillStyle = i === 0 ? '#a78bfa' : `rgba(139, 92, 246, ${0.85 - t * 0.55})`
+    const pad = i === 0 ? cell * 0.06 : cell * 0.12
+    rounded(x * cell + pad, y * cell + pad, cell - pad * 2, i === 0 ? cell * 0.3 : cell * 0.2)
+  })
+}
 
 export default function RLSnakePage() {
-  const githubUrl = 'https://github.com/MuradErtas/RLSnake'
-  const [selectedModel, setSelectedModel] = useState<ModelLevel | null>(null)
-  const [isPlaying, setIsPlaying] = useState(false)
-  const [wakeLoading, setWakeLoading] = useState(false)
-  const [wakeBanner, setWakeBanner] = useState<string | null>(null)
-  const { apiReady, setApiReady, apiCheckDone } = usePythonProxyHealth('/api/rlsnake/health')
-  const [gameState, setGameState] = useState<GameState>({
-    score: 0,
-    gameOver: false,
-    moves: 0,
-    snake: [],
-    food: [0, 0],
-    sessionId: null
-  })
+  const backend = useDemoBackend('/api/rlsnake/health')
+  const [model, setModel] = useState<ModelLevel>('advanced')
+  const [game, setGame] = useState<GameState>(EMPTY_GAME)
+  const [playing, setPlaying] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [speed, setSpeed] = useState<Speed>('1×')
+
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const animationFrameRef = useRef<number | null>(null)
-  const gameIntervalRef = useRef<NodeJS.Timeout | null>(null)
+  const sessionRef = useRef<string | null>(null)
+  const sessionModelRef = useRef<ModelLevel | null>(null)
+  const playingRef = useRef(false)
+  const speedRef = useRef<number>(SPEEDS['1×'])
 
-  const models = [
-    { 
-      id: 'untrained' as ModelLevel, 
-      name: 'Untrained', 
-      description: 'Random actions, no training',
-      color: 'red',
-      trainingEpisodes: 0
-    },
-    { 
-      id: 'beginner' as ModelLevel, 
-      name: 'Beginner', 
-      description: 'Basic training (~50 episodes)',
-      color: 'orange',
-      trainingEpisodes: 50
-    },
-    { 
-      id: 'intermediate' as ModelLevel, 
-      name: 'Intermediate', 
-      description: 'Moderate training (~250 episodes)',
-      color: 'yellow',
-      trainingEpisodes: 250
-    },
-    { 
-      id: 'advanced' as ModelLevel, 
-      name: 'Advanced', 
-      description: 'Extensive training (~1000 episodes)',
-      color: 'green',
-      trainingEpisodes: 1000
+  useEffect(() => {
+    speedRef.current = SPEEDS[speed]
+  }, [speed])
+
+  // Redraw on every state change and when the canvas is resized.
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    drawBoard(canvas, game)
+    const observer = new ResizeObserver(() => drawBoard(canvas, game))
+    observer.observe(canvas)
+    return () => observer.disconnect()
+  }, [game])
+
+  // A stale "backend asleep" error is no longer useful once it's back.
+  useEffect(() => {
+    if (backend.ready) setError(null)
+  }, [backend.ready])
+
+  // Stop the loop when leaving the page.
+  useEffect(() => () => { playingRef.current = false }, [])
+
+  const call = useCallback(async (path: string, body: Record<string, unknown>) => {
+    const res = await fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      if (data?.waking) backend.markAsleep()
+      throw new Error(data?.details || data?.error || 'Request failed')
     }
-  ]
+    return data as Record<string, unknown>
+  }, [backend])
 
-  // Game constants
-  const GRID_SIZE = 20
-  const CELL_SIZE = 20
-  const GAME_SPEED = 150 // ms per move
+  const stop = useCallback(() => {
+    playingRef.current = false
+    setPlaying(false)
+  }, [])
 
-  const wakeServers = async () => {
-    if (wakeLoading || isPlaying || apiReady) return
-    setWakeLoading(true)
-    setWakeBanner('Waking RL Snake API (first attempt can take up to ~50s if the host was asleep)…')
-    const maxPasses = 3
-    try {
-      for (let pass = 0; pass < maxPasses; pass++) {
-        try {
-          const res = await fetch(`/api/rlsnake/health?ts=${Date.now()}`, { cache: 'no-store' })
-          if (await isProxyHealthOk(res)) {
-            setApiReady(true)
-            setWakeBanner('API is awake; you can pick a model and play.')
-            setTimeout(() => setWakeBanner(null), 6000)
-            return
-          }
-        } catch {
-          /* retry */
-        }
-        if (pass < maxPasses - 1) {
-          setWakeBanner('Still waiting… retrying in a few seconds.')
-          await new Promise(r => setTimeout(r, 3500))
-        }
+  const loop = useCallback(async () => {
+    playingRef.current = true
+    setPlaying(true)
+    // One request at a time: wait for each step before scheduling the next,
+    // so slow responses never pile up.
+    while (playingRef.current && sessionRef.current) {
+      const started = performance.now()
+      try {
+        const next = toGame(await call('/api/rlsnake/step', { session_id: sessionRef.current }))
+        if (!playingRef.current) break
+        setGame(next)
+        if (next.gameOver) break
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'The game stopped unexpectedly')
+        break
       }
-      setWakeBanner('API not responding yet. Wait a minute and tap Wake API again.')
+      await sleep(Math.max(0, speedRef.current - (performance.now() - started)))
+    }
+    stop()
+  }, [call, stop])
+
+  const newGame = useCallback(async (autoplay: boolean) => {
+    stop()
+    setError(null)
+    setBusy(true)
+    try {
+      const data = await call('/api/rlsnake/start', {
+        model_level: model,
+        // Reuse the same server-side slot instead of creating a new session each time.
+        ...(sessionRef.current ? { session_id: sessionRef.current } : {}),
+      })
+      sessionRef.current = typeof data.session_id === 'string' ? data.session_id : sessionRef.current
+      sessionModelRef.current = model
+      setGame(toGame(data))
+      if (autoplay) void loop()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not start a game')
     } finally {
-      setWakeLoading(false)
+      setBusy(false)
     }
+  }, [call, loop, model, stop])
+
+  const play = () => {
+    const canResume = sessionRef.current && sessionModelRef.current === model && !game.gameOver && game.snake.length > 0
+    if (canResume) void loop()
+    else void newGame(true)
   }
 
-  useEffect(() => {
-    if (isPlaying && selectedModel && canvasRef.current && gameState.sessionId) {
-      startGameLoop()
-    } else {
-      stopGameLoop()
-    }
-    return () => {
-      stopGameLoop()
-      if (animationFrameRef.current) {
-        cancelAnimationFrame(animationFrameRef.current)
-      }
-    }
-  }, [isPlaying, selectedModel, gameState.sessionId])
-
-  useEffect(() => {
-    // Redraw canvas whenever game state changes
-    if (canvasRef.current && gameState.snake.length > 0) {
-      const canvas = canvasRef.current
-      const ctx = canvas.getContext('2d')
-      if (ctx) {
-        drawGame(ctx, canvas)
-      }
-    }
-  }, [gameState])
-
-  const startGameLoop = () => {
-    if (gameIntervalRef.current) return
-    
-    gameIntervalRef.current = setInterval(async () => {
-      if (!gameState.sessionId || gameState.gameOver) {
-        stopGameLoop()
-        return
-      }
-
-      try {
-        const response = await fetch('/api/rlsnake/step', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ session_id: gameState.sessionId }),
-        })
-
-        if (!response.ok) {
-          throw new Error('Failed to step game')
-        }
-
-        const data = await response.json()
-        setGameState({
-          score: data.score,
-          gameOver: data.game_over,
-          moves: data.moves,
-          snake: data.snake,
-          food: data.food,
-          sessionId: gameState.sessionId
-        })
-      } catch (error) {
-        console.error('Error stepping game:', error)
-        stopGameLoop()
-      }
-    }, GAME_SPEED)
+  const chooseModel = (id: ModelLevel) => {
+    if (id === model) return
+    stop()
+    setModel(id)
+    setGame(EMPTY_GAME)
+    setError(null)
   }
 
-  const stopGameLoop = () => {
-    if (gameIntervalRef.current) {
-      clearInterval(gameIntervalRef.current)
-      gameIntervalRef.current = null
-    }
-  }
+  const selected = MODELS.find(m => m.id === model)!
+  const status = game.gameOver ? 'Game over' : playing ? 'Playing' : game.snake.length ? 'Paused' : 'Ready'
 
-  const drawGame = (ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement) => {
-    // Clear canvas
-    ctx.fillStyle = '#1e293b' // slate-800
-    ctx.fillRect(0, 0, canvas.width, canvas.height)
-
-    // Draw grid
-    ctx.strokeStyle = '#334155' // slate-700
-    ctx.lineWidth = 1
-    for (let i = 0; i <= GRID_SIZE; i++) {
-      ctx.beginPath()
-      ctx.moveTo(i * CELL_SIZE, 0)
-      ctx.lineTo(i * CELL_SIZE, canvas.height)
-      ctx.stroke()
-      ctx.beginPath()
-      ctx.moveTo(0, i * CELL_SIZE)
-      ctx.lineTo(canvas.width, i * CELL_SIZE)
-      ctx.stroke()
-    }
-
-    // Draw food
-    if (gameState.food && gameState.food.length === 2) {
-      ctx.fillStyle = '#ef4444' // red-500
-      ctx.fillRect(
-        gameState.food[0] * CELL_SIZE + 2,
-        gameState.food[1] * CELL_SIZE + 2,
-        CELL_SIZE - 4,
-        CELL_SIZE - 4
-      )
-    }
-
-    // Draw snake
-    if (gameState.snake && gameState.snake.length > 0) {
-      gameState.snake.forEach((segment, index) => {
-        if (segment && segment.length === 2) {
-          // Head is brighter green
-          if (index === 0) {
-            ctx.fillStyle = '#22c55e' // green-500
-          } else {
-            ctx.fillStyle = '#16a34a' // green-600
-          }
-          ctx.fillRect(
-            segment[0] * CELL_SIZE + 2,
-            segment[1] * CELL_SIZE + 2,
-            CELL_SIZE - 4,
-            CELL_SIZE - 4
-          )
-        }
-      })
-    }
-  }
-
-  const handleStart = async () => {
-    if (!selectedModel || !apiReady) return
-
-    try {
-      const response = await fetch('/api/rlsnake/start', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model_level: selectedModel }),
-      })
-
-      if (!response.ok) {
-        throw new Error('Failed to start game')
-      }
-
-      const data = await response.json()
-      setGameState({
-        score: data.score,
-        gameOver: data.game_over,
-        moves: data.moves,
-        snake: data.snake,
-        food: data.food,
-        sessionId: data.session_id
-      })
-      setIsPlaying(true)
-      setApiReady(true)
-    } catch (error) {
-      console.error('Error starting game:', error)
-      alert('Failed to start game. Make sure the API server is running.')
-    }
-  }
-
-  const handleStop = () => {
-    setIsPlaying(false)
-    stopGameLoop()
-  }
-
-  const handleReset = async () => {
-    if (!apiReady) return
-    handleStop()
-
-    if (gameState.sessionId) {
-      try {
-        const response = await fetch('/api/rlsnake/reset', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ session_id: gameState.sessionId }),
-        })
-
-        if (response.ok) {
-          const data = await response.json()
-          setGameState({
-            score: data.score,
-            gameOver: data.game_over,
-            moves: data.moves,
-            snake: data.snake,
-            food: data.food,
-            sessionId: gameState.sessionId
-          })
-        }
-      } catch (error) {
-        console.error('Error resetting game:', error)
-        // Fallback: just reset local state
-        setGameState({ score: 0, gameOver: false, moves: 0, snake: [], food: [0, 0], sessionId: null })
-      }
-    } else {
-      setGameState({ score: 0, gameOver: false, moves: 0, snake: [], food: [0, 0], sessionId: null })
-    }
-  }
+  let overlay: { title: string; body: string } | null = null
+  if (!backend.ready) overlay = { title: 'Warming up', body: 'The agents are loading on the model server. This page will unlock as soon as it responds.' }
+  else if (game.gameOver) overlay = { title: `Score ${game.score}`, body: `The ${selected.name.toLowerCase()} agent survived ${game.moves} moves. Press Play to run it again.` }
+  else if (!game.snake.length) overlay = { title: 'Ready', body: `Press Play to watch the ${selected.name.toLowerCase()} agent.` }
 
   return (
-    <SiteChrome
-      footerExtra={(
-        <p>
-          <a
-            href={githubUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
-          >
-            GitHub
-          </a>
-          {' '}repository for this project.
-        </p>
-      )}
-    >
-      <div className="flex flex-col max-w-7xl mx-auto w-full px-6 pt-32 pb-6">
-        {/* Header */}
-        <div className="text-center mb-8 w-full max-w-4xl mx-auto">
-          <h1 className="project-page-h1">
-            RL Snake
-          </h1>
-          <p className="text-center text-slate-600 dark:text-slate-300 max-w-2xl mx-auto mb-6">
-            Watch reinforcement learning models play Snake! Select a model to see how training improves gameplay. 
-            Models are trained using Deep Q-Learning (DQN) with PyTorch.
-          </p>
-          <div className="flex flex-wrap gap-4 justify-center items-center">
-            <a
-              href={githubUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={BTN_GITHUB}
-            >
-              <svg className="w-5 h-5 shrink-0 -translate-y-0.5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path fillRule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482C19.138 20.197 22 16.425 22 12.017 22 6.484 17.522 2 12 2z" clipRule="evenodd" />
-              </svg>
-              <span className="leading-none">View on GitHub</span>
-            </a>
-            <button
-              type="button"
-              onClick={wakeServers}
-              disabled={wakeLoading || isPlaying || apiReady}
-              className={`${BTN_OPEN_EXTERNAL} disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:scale-100`}
-              title={
-                apiReady
-                  ? 'API is already reachable'
-                  : 'Pings the Python API until it responds; use when the host has been idle'
-              }
-            >
-              <svg className="w-5 h-5 shrink-0 -translate-y-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-              </svg>
-              <span className="relative z-10 leading-none">{wakeLoading ? 'Waking…' : 'Wake API'}</span>
-            </button>
+    <SiteChrome>
+      <ProjectHero project={project} showCover={false}>
+        <DemoStatus state={backend.state} elapsed={backend.elapsed} onRetry={backend.retry} />
+      </ProjectHero>
+
+      <div className="site-container project-body">
+        <section className="demo-panel" aria-labelledby="snake-demo-title">
+          <div className="demo-panel-head">
+            <h2 id="snake-demo-title">Pick an agent</h2>
+            <p>Same network, four points in training.</p>
           </div>
-        </div>
 
-        {/* Model + game (interactive) */}
-        <div className="mb-8 flex w-full flex-col gap-6">
-        {/* Model Selection */}
-        <div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {models.map((model) => {
-              const isSelected = selectedModel === model.id
-              const cardBase =
-                'group relative w-full text-left rounded-xl border-2 p-4 overflow-hidden transition-all duration-300 ease-out hover:shadow-xl hover:-translate-y-0.5 active:translate-y-0 active:shadow-md'
-              const selectedByColor = {
-                red: 'border-red-500 bg-gradient-to-br from-red-50 via-white to-rose-50 dark:from-red-950/45 dark:via-slate-900 dark:to-rose-950/25 shadow-lg shadow-red-500/15 ring-2 ring-red-400/35 dark:ring-red-500/30',
-                orange:
-                  'border-orange-500 bg-gradient-to-br from-orange-50 via-white to-amber-50 dark:from-orange-950/45 dark:via-slate-900 dark:to-amber-950/25 shadow-lg shadow-orange-500/15 ring-2 ring-orange-400/35 dark:ring-orange-500/30',
-                yellow:
-                  'border-yellow-500 bg-gradient-to-br from-yellow-50 via-white to-amber-50/90 dark:from-yellow-950/35 dark:via-slate-900 dark:to-amber-950/20 shadow-lg shadow-yellow-500/15 ring-2 ring-yellow-400/40 dark:ring-yellow-500/25',
-                green:
-                  'border-green-500 bg-gradient-to-br from-green-50 via-white to-emerald-50 dark:from-green-950/45 dark:via-slate-900 dark:to-emerald-950/25 shadow-lg shadow-green-500/15 ring-2 ring-green-400/35 dark:ring-green-500/30'
-              }
-              const idleByColor = {
-                red: 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-red-300 dark:hover:border-red-800/60',
-                orange:
-                  'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-orange-300 dark:hover:border-orange-800/60',
-                yellow:
-                  'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-yellow-300 dark:hover:border-yellow-800/50',
-                green:
-                  'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-green-300 dark:hover:border-green-800/60'
-              }
-              const c = model.color as keyof typeof selectedByColor
+          <div className="model-picker" role="group" aria-label="Agent checkpoint">
+            {MODELS.map(m => (
+              <button
+                key={m.id}
+                type="button"
+                className="model-option"
+                aria-pressed={model === m.id}
+                onClick={() => chooseModel(m.id)}
+                disabled={busy}
+              >
+                <small>{m.episodes.toLocaleString()} episodes</small>
+                <strong>{m.name}</strong>
+                <span>{m.description}</span>
+                <span className="model-option-bar" aria-hidden="true"><i style={{ width: `${Math.max(4, (m.episodes / 1000) * 100)}%` }} /></span>
+              </button>
+            ))}
+          </div>
 
-              return (
-                <button
-                  key={model.id}
-                  type="button"
-                  disabled={!apiReady}
-                  onClick={() => {
-                    if (!apiReady) return
-                    setSelectedModel(model.id)
-                    handleReset()
-                  }}
-                  className={`${cardBase} ${isSelected ? selectedByColor[c] : idleByColor[c]} disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-md`}
-                >
-                  <div className="text-left">
-                    <h3 className="text-lg font-semibold mb-1 group-hover:text-slate-900 dark:group-hover:text-slate-50">
-                      {model.name}
-                    </h3>
-                    <p className="text-sm text-slate-600 dark:text-slate-400 mb-2">{model.description}</p>
-                    <p className="text-xs font-medium text-slate-500 dark:text-slate-500 tabular-nums">
-                      {model.trainingEpisodes.toLocaleString()} episodes
-                    </p>
-                  </div>
+          <div className="snake-stage">
+            <div className="snake-canvas-wrap">
+              <canvas ref={canvasRef} aria-label={`Snake board. ${status}. Score ${game.score}.`} role="img" />
+              {overlay && (
+                <div className="snake-overlay">
+                  <p><strong>{overlay.title}</strong>{overlay.body}</p>
+                </div>
+              )}
+            </div>
+
+            <div className="snake-side">
+              <dl className="snake-stats">
+                <div><dt>Score</dt><dd>{game.score}</dd></div>
+                <div><dt>Moves</dt><dd>{game.moves}</dd></div>
+                <div><dt>Status</dt><dd>{status}</dd></div>
+              </dl>
+              <div className="snake-controls">
+                {playing ? (
+                  <button type="button" className="button button-secondary" onClick={stop}>Pause</button>
+                ) : (
+                  <button type="button" className="button button-primary" onClick={play} disabled={!backend.ready || busy}>
+                    {busy ? 'Starting…' : 'Play'}
+                  </button>
+                )}
+                <button type="button" className="button button-secondary" onClick={() => newGame(false)} disabled={!backend.ready || busy}>
+                  Reset
                 </button>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* Game Area */}
-        <div className="flex flex-col items-center gap-4">
-          <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-lg border border-slate-200 dark:border-slate-700">
-            <canvas
-              ref={canvasRef}
-              width={GRID_SIZE * CELL_SIZE}
-              height={GRID_SIZE * CELL_SIZE}
-              className="border border-slate-300 dark:border-slate-600 rounded-lg"
-            />
-          </div>
-
-          {/* Game Stats */}
-          <div className="bg-white dark:bg-slate-800 rounded-xl p-4 shadow-lg border border-slate-200 dark:border-slate-700 w-full max-w-md">
-            <div className="grid grid-cols-3 gap-4 text-center">
-              <div>
-                <p className="text-sm text-slate-600 dark:text-slate-400">Score</p>
-                <p className="text-2xl font-bold text-slate-700 dark:text-slate-300">{gameState.score}</p>
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  onClick={() => setSpeed(s => (s === '1×' ? '2×' : '1×'))}
+                  aria-label={`Playback speed ${speed}. Click to change.`}
+                >
+                  {speed}
+                </button>
               </div>
-              <div>
-                <p className="text-sm text-slate-600 dark:text-slate-400">Moves</p>
-                <p className="text-2xl font-bold text-slate-700 dark:text-slate-300">{gameState.moves}</p>
-              </div>
-              <div>
-                <p className="text-sm text-slate-600 dark:text-slate-400">Status</p>
-                <p className="text-2xl font-bold text-slate-700 dark:text-slate-300">
-                  {gameState.gameOver ? 'Game Over' : isPlaying ? 'Playing' : 'Ready'}
-                </p>
-              </div>
+              {error && <p className="demo-error" role="alert">{error}</p>}
             </div>
           </div>
-
-          {/* Controls */}
-          <div className="flex flex-wrap gap-3 justify-center">
-            <button
-              type="button"
-              onClick={handleStart}
-              disabled={!selectedModel || isPlaying || !apiReady}
-              className={BTN_CONTROL_BLUE}
-            >
-              <span className="relative z-10 leading-none">Start</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleStop}
-              disabled={!isPlaying}
-              className={BTN_CONTROL_RED}
-            >
-              <span className="relative z-10 leading-none">Stop</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleReset}
-              disabled={!selectedModel || !apiReady}
-              className={BTN_CONTROL_PURPLE}
-            >
-              <span className="relative z-10 leading-none">Reset</span>
-            </button>
-          </div>
-          {wakeBanner && (
-            <p className="max-w-xl mx-auto text-center text-sm text-slate-600 dark:text-slate-400" role="status">
-              {wakeBanner}
-            </p>
-          )}
-          {!apiReady && apiCheckDone && !wakeBanner && (
-            <p className="max-w-xl mx-auto text-center text-sm text-slate-500 dark:text-slate-500">
-              Model selection and play are disabled until the API responds. Use <span className="font-medium text-slate-700 dark:text-slate-300">Wake API</span> above if the host was asleep.
-            </p>
-          )}
-        </div>
-        </div>
+        </section>
 
         {/* Project Overview */}
         <div className="mb-8">
@@ -480,8 +287,8 @@ export default function RLSnakePage() {
               <p className="leading-relaxed">
                 This project trains Deep Q-Network (DQN) reinforcement learning agents to play Snake,
                 using the same class of algorithm that underpinned DeepMind&apos;s Atari breakthroughs, and hosts
-                four training-stage checkpoints so you can watch intelligence emerge in real time. Select
-                a model below and press Start to see it play.
+                four training-stage checkpoints so you can watch intelligence emerge in real time. Pick
+                an agent above and press Play to watch it.
               </p>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6">
                 <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800/40 rounded-lg p-4">
@@ -558,35 +365,6 @@ export default function RLSnakePage() {
             
             <div className="space-y-6 text-slate-600 dark:text-slate-400">
               <div>
-                <h3 className="text-xl font-semibold mb-3 text-slate-800 dark:text-slate-200">Overview</h3>
-                <p className="leading-relaxed">
-                  This project implements Deep Q-Network (DQN) reinforcement learning, the same algorithm
-                  that underpinned DeepMind&apos;s Atari breakthroughs, applied to the classic game of Snake. An
-                  agent learns purely through trial and error: it receives a reward for eating food, a penalty
-                  for dying, and nothing in between, with no hand-crafted rules or human demonstrations. Starting
-                  from completely random behaviour, it gradually discovers that avoiding walls, not biting its own
-                  tail, and navigating toward food are all worth doing.
-                </p>
-                <p className="leading-relaxed mt-3">
-                  Four model checkpoints are hosted so you can watch the progression live: untrained (random), beginner
-                  (~50 episodes), intermediate (~250 episodes), and advanced (~1,000 episodes). The contrast between
-                  the chaotic untrained agent and the advanced one navigating efficiently makes the learning curve
-                  immediately visible.
-                </p>
-              </div>
-
-              <div>
-                <h3 className="text-xl font-semibold mb-3 text-slate-800 dark:text-slate-200">How It Works</h3>
-                <ul className="list-disc list-inside space-y-2 leading-relaxed">
-                  <li><strong className="text-slate-800 dark:text-slate-200">State representation:</strong> An 11-dimensional boolean vector captures danger in each direction, the agent&apos;s current heading, and the relative position of food, compact enough for a small network to process quickly.</li>
-                  <li><strong className="text-slate-800 dark:text-slate-200">Neural network:</strong> A three-layer fully connected network (11 → 256 → 256 → 4 outputs) maps state to Q-values for each action (up, down, left, right).</li>
-                  <li><strong className="text-slate-800 dark:text-slate-200">Experience replay:</strong> Transitions are stored in a fixed-size replay buffer and sampled randomly, breaking correlations between consecutive steps and stabilising training.</li>
-                  <li><strong className="text-slate-800 dark:text-slate-200">Target network:</strong> A periodically updated copy of the main network provides stable Q-value targets, preventing the feedback loops that can derail naive Q-learning.</li>
-                  <li><strong className="text-slate-800 dark:text-slate-200">Exploration:</strong> Epsilon-greedy decay starts exploration high and gradually shifts to exploitation as the agent&apos;s policy matures.</li>
-                </ul>
-              </div>
-
-              <div>
                 <h3 className="text-xl font-semibold mb-3 text-slate-800 dark:text-slate-200">Technologies Used</h3>
                 <ul className="list-disc list-inside space-y-2 leading-relaxed">
                   <li><strong className="text-slate-800 dark:text-slate-200">PyTorch:</strong> Deep learning framework used to define, train, and serialise the DQN neural network</li>
@@ -604,15 +382,16 @@ export default function RLSnakePage() {
                   <li>Four training-level checkpoints for direct side-by-side behavioural comparison</li>
                   <li>Session-based API design: each game run is isolated, enabling multiple concurrent viewers</li>
                   <li>Live canvas rendering of the full 20×20 grid at 150 ms per tick</li>
-                  <li>Real-time score and move-count display updating with every API step response</li>
-                  <li>Wake API button with retry logic to gracefully handle cold Railway host starts</li>
-                  <li>Controls (Start / Stop / Reset) that cleanly manage the polling interval lifecycle</li>
+                  <li>Live score and move count, updated with every API step</li>
+                  <li>Automatic wake-up with live progress while the Railway host cold-starts</li>
+                  <li>One step request in flight at a time, with play, pause, reset and 2× speed</li>
                 </ul>
               </div>
             </div>
           </div>
         </div>
       </div>
+      <ProjectPager project={project} />
     </SiteChrome>
   )
 }

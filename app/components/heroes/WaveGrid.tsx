@@ -98,30 +98,32 @@ export default function WaveGrid() {
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
+    const hero = canvas.parentElement
     const ctx = canvas.getContext('2d')
-    if (!ctx) return
+    if (!hero || !ctx) return
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 
     let mouseGX = -1, mouseGZ = -1
-    let raf: number
+    let raf = 0
+    let visible = true
+    let previousFrame = 0
     const ripples: Ripple[] = []
     let nextRippleAt = 1.5
     const bucketSegments: number[][] = Array.from({ length: N_BUCKETS }, () => [])
 
     let grid = buildGridState(canvas.offsetWidth)
-    let canvasRect = canvas.getBoundingClientRect()
-    const updateCanvasRect = () => { canvasRect = canvas.getBoundingClientRect() }
-
     const resize = () => {
       canvas.width = canvas.offsetWidth
       canvas.height = canvas.offsetHeight
       grid = buildGridState(canvas.width)
-      updateCanvasRect()
+      refresh()
     }
 
     // Invert perspective projection: screen (sx, sy) -> grid (gx, gz)
     const screenToGrid = (clientX: number, clientY: number): [number, number] => {
-      const sx = clientX - canvasRect.left
-      const sy = clientY - canvasRect.top
+      const rect = canvas.getBoundingClientRect()
+      const sx = clientX - rect.left
+      const sy = clientY - rect.top
       const W = canvas.width, H = canvas.height
       const gz = Math.max(0, Math.min(1, (sy / H - HORIZON) / (1 - HORIZON)))
       const perspScale = 1 / (1 + (1 - gz) * PERSPECTIVE)
@@ -129,19 +131,28 @@ export default function WaveGrid() {
       return [gx, gz]
     }
 
-    const onMouseMove = (e: MouseEvent) => { ;[mouseGX, mouseGZ] = screenToGrid(e.clientX, e.clientY) }
-    const onMouseLeave = () => { mouseGX = -1 }
+    const onPointerMove = (event: PointerEvent) => {
+      if (reducedMotion.matches || event.pointerType === 'touch') return
+      const rect = hero.getBoundingClientRect()
+      const [gx, gz] = screenToGrid(event.clientX, event.clientY)
+      mouseGX = gx
+      mouseGZ = gz
+      hero.style.setProperty('--hero-x', `${100 * (event.clientX - rect.left) / rect.width}%`)
+      hero.style.setProperty('--hero-y', `${100 * (event.clientY - rect.top) / rect.height}%`)
+    }
 
-    const onClick = (e: MouseEvent) => {
-      const rect = canvasRect
-      if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) return
-      const [gx, gz] = screenToGrid(e.clientX, e.clientY)
+    const onPointerLeave = () => {
+      mouseGX = -1
+      hero.style.removeProperty('--hero-x')
+      hero.style.removeProperty('--hero-y')
+    }
+
+    const onPointerDown = (event: PointerEvent) => {
+      if (reducedMotion.matches || (event.target instanceof Element && event.target.closest('a, button'))) return
+      const [gx, gz] = screenToGrid(event.clientX, event.clientY)
       ripples.push({ gx, gz, t0: performance.now() * 0.001, amp: 0.4 })
       if (ripples.length > MAX_RIPPLES) ripples.shift()
     }
-
-    let resizeTimer: ReturnType<typeof setTimeout>
-    const onResize = () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(resize, 200) }
 
     const waveHeight = (col: number, row: number, t: number): number => {
       const x = grid.colWaveX[col]
@@ -172,13 +183,10 @@ export default function WaveGrid() {
       return h
     }
 
-    const draw = () => {
+    const draw = (time: number) => {
       const W = canvas.width, H = canvas.height
-      const t = performance.now() * 0.001
-
-      const dark = document.documentElement.classList.contains('dark')
-      ctx.fillStyle = dark ? 'rgba(4, 1, 22, 0.82)' : 'rgba(235, 230, 255, 0.88)'
-      ctx.fillRect(0, 0, W, H)
+      const t = time * 0.001
+      ctx.clearRect(0, 0, W, H)
 
       if (t > nextRippleAt) {
         ripples.push({ gx: Math.random(), gz: Math.random(), t0: t, amp: 0.28 + Math.random() * 0.38 })
@@ -259,56 +267,59 @@ export default function WaveGrid() {
         ctx.stroke()
       }
 
-      const hGrad = ctx.createLinearGradient(0, H * HORIZON - 4, 0, H * HORIZON + 4)
-      hGrad.addColorStop(0, 'rgba(180,40,255,0)')
-      hGrad.addColorStop(0.5, 'rgba(200,60,255,0.55)')
-      hGrad.addColorStop(1, 'rgba(180,40,255,0)')
-      ctx.fillStyle = hGrad
-      ctx.fillRect(0, H * HORIZON - 4, W, 8)
-
-      const bgRGB = dark ? '4,1,22' : '235,230,255'
-
-      // Hide occasional top edge artifacts near the horizon.
-      const topFadeEnd = H * 0.08
-      const topFade = ctx.createLinearGradient(0, 0, 0, topFadeEnd)
-      topFade.addColorStop(0, `rgba(${bgRGB},1)`)
-      topFade.addColorStop(1, `rgba(${bgRGB},0)`)
-      ctx.fillStyle = topFade
-      ctx.fillRect(0, 0, W, topFadeEnd)
-
-      // Hide grid termination so the surface appears endless.
-      const fadeStart = H * 0.64
-      const bottomFade = ctx.createLinearGradient(0, fadeStart, 0, H)
-      bottomFade.addColorStop(0, `rgba(${bgRGB},0)`)
-      bottomFade.addColorStop(0.45, `rgba(${bgRGB},0.45)`)
-      bottomFade.addColorStop(1, `rgba(${bgRGB},1)`)
-      ctx.fillStyle = bottomFade
-      ctx.fillRect(0, fadeStart, W, H - fadeStart)
-
-      raf = requestAnimationFrame(draw)
     }
 
-    resize(); draw()
-    window.addEventListener('mousemove', onMouseMove)
-    window.addEventListener('mouseleave', onMouseLeave)
-    window.addEventListener('click', onClick)
-    window.addEventListener('resize', onResize)
-    window.addEventListener('scroll', updateCanvasRect, { passive: true })
+    const tick = (time: number) => {
+      if (time - previousFrame >= (canvas.width < 640 ? 32 : 15)) {
+        draw(time)
+        previousFrame = time
+      }
+      raf = requestAnimationFrame(tick)
+    }
+
+    const refresh = () => {
+      cancelAnimationFrame(raf)
+      if (!visible || document.hidden || !canvas.width || !canvas.height) return
+      if (reducedMotion.matches) {
+        onPointerLeave()
+        draw(0)
+        return
+      }
+      previousFrame = performance.now()
+      draw(previousFrame)
+      raf = requestAnimationFrame(tick)
+    }
+
+    const viewport = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting
+      refresh()
+    })
+    const size = new ResizeObserver(resize)
+    resize()
+    viewport.observe(hero)
+    size.observe(canvas)
+    hero.addEventListener('pointermove', onPointerMove)
+    hero.addEventListener('pointerleave', onPointerLeave)
+    hero.addEventListener('pointerdown', onPointerDown)
+    reducedMotion.addEventListener('change', refresh)
+    document.addEventListener('visibilitychange', refresh)
 
     return () => {
-      cancelAnimationFrame(raf); clearTimeout(resizeTimer)
-      window.removeEventListener('mousemove', onMouseMove)
-      window.removeEventListener('mouseleave', onMouseLeave)
-      window.removeEventListener('click', onClick)
-      window.removeEventListener('resize', onResize)
-      window.removeEventListener('scroll', updateCanvasRect)
+      cancelAnimationFrame(raf)
+      viewport.disconnect()
+      size.disconnect()
+      hero.removeEventListener('pointermove', onPointerMove)
+      hero.removeEventListener('pointerleave', onPointerLeave)
+      hero.removeEventListener('pointerdown', onPointerDown)
+      reducedMotion.removeEventListener('change', refresh)
+      document.removeEventListener('visibilitychange', refresh)
     }
   }, [])
 
   return (
     <canvas
       ref={canvasRef}
-      className="absolute inset-0 w-full h-full pointer-events-none"
+      className="hero-grid"
       aria-hidden="true"
     />
   )
